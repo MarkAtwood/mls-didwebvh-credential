@@ -37,6 +37,8 @@ normative:
   I-D.ietf-mls-extensions:
   RFC8032:
   RFC7493:
+  RFC3986:
+  RFC6234:
   DIDWEBVH:
     title: "The did:webvh DID Method v1.0"
     target: https://identity.foundation/didwebvh/v1.0/
@@ -58,6 +60,13 @@ normative:
     date: 2022-07-19
 
 informative:
+  LIBSIGNAL:
+    title: "libsignal: rust/protocol/src/fingerprint.rs"
+    target: https://github.com/signalapp/libsignal/blob/b248c7c0fff748b3a105cdd224e9205144996b6c/rust/protocol/src/fingerprint.rs
+    author:
+      org: Signal Messenger
+    date: 2026-12-02
+    refcontent: "commit b248c7c0"
   RFC7258:
   RFC9750:
   I-D.mahy-mimi-identity:
@@ -716,6 +725,113 @@ keep the trust model of their AS, and the gap in {{motivation}}
 remains for them. Applications SHOULD indicate to users which members
 are authenticated by a `did_webvh` credential.
 
+# Comparing Identities {#comparing}
+
+Pinning the SCID ({{reference-identifiers}}) protects a contact only
+from the first time it is learned ({{first-contact}}). To check the pin,
+two people read a short code to each other over a channel they trust,
+such as in person or by voice. This section defines that code, and a
+fingerprint for a single device, so that two implementations show the
+same digits. Both use the arithmetic of Signal's numeric fingerprint
+{{LIBSIGNAL}} with their own version values and inputs, so that neither
+coincides with a Signal fingerprint over the same octets.
+
+## Computing a Half {#half}
+
+A half is 30 decimal digits computed from a two-octet `version`, a
+`key` and an `identifier`, where `||` is concatenation and SHA-512 is
+as in {{RFC6234}}:
+
+1. `H = SHA-512(version || key || identifier || key)`.
+2. Repeat 5199 times: `H = SHA-512(H || key)`. H is then the result
+   of 5200 SHA-512 computations.
+3. For i from 0 to 5, read octets 5i through 5i+4 of H as an unsigned
+   big-endian integer, reduce it modulo 100000, and write it as five
+   decimal digits, with leading zeros. The half is the six groups in
+   order. Octets 30 to 63 of H are not used.
+
+This is the computation of `get_fingerprint` and `get_encoded_string`
+in {{LIBSIGNAL}}, whose version is 0x0000. With that version, Signal's
+own test vector (`fingerprint_test_v1`) checks an implementation of
+these steps. The inputs carry no length prefixes, so each use below
+gives `key` a fixed length or a self-delimiting encoding.
+
+The user URI below is the URI that identifies the user to the
+application; in MIMI it is the user URI of {{Section 2.1 of
+I-D.ietf-mimi-protocol}}, such as `mimi://a.example/u/alice`. It is
+put in the normal form of {{Section 6.2.2.1 of RFC3986}} and
+{{Section 6.2.2.2 of RFC3986}} and encoded as UTF-8: the scheme and host are converted to lowercase,
+the hexadecimal digits of every percent-encoding to uppercase, and a
+percent-encoded unreserved character ({{Section 2.3 of RFC3986}}) is
+decoded. Nothing else changes: the path keeps its case, and no Unicode
+normalization is applied.
+
+## The Comparison Code {#comparison-code}
+
+A user's half has `version` 0x6D01. Its `key` is the user's SCID as
+its 46 ASCII octets: the base58btc text that appears in the DID and in
+the `scid` parameter, not the multihash it decodes to. Its `identifier`
+is the user's URI in normal form. An SCID that is not 46 characters of
+the base58btc alphabet, which the syntax of {{DIDWEBVH}} requires,
+MUST NOT be used.
+
+A half depends only on its owner's SCID and URI, so every client that
+pinned the same values computes the same half. Each client computes
+its own user's half and the contact's half. The comparison code is the
+two halves concatenated, the lesser first when compared as strings of
+digits, so both people see the same 60 digits. It is displayed as 12
+groups of 5 digits separated by spaces, which may be laid out as three
+rows of four groups.
+
+If only one of the two people has a `did_webvh` credential, the code
+is that person's half alone, 30 digits in 6 groups of 5. That person's
+client shows it as their own, and the other client shows it as the
+contact's. A match verifies that person's SCID and URI to the other,
+and verifies nothing about the person without a `did_webvh`
+credential.
+
+## Device Fingerprints {#device-fingerprint}
+
+A device fingerprint is a half with `version` 0x6D02. Its `key` is the
+`signature_key` of the device's LeafNode as a TLS-encoded
+SignaturePublicKey ({{Section 5.1.1 of RFC9420}}), with the minimal
+variable-size length header of {{Section 2.1.2 of RFC9420}}: for an
+Ed25519 key, the octet 0x20 followed by the 32-octet key. Its
+`identifier` is the normal form of the URI of the user the device
+belongs to. It is displayed as 6 groups of 5 digits.
+
+A device fingerprint applies to a leaf with any credential type. It
+names one key, so the same key presented for two users has two
+fingerprints. A user's client can list the fingerprints of the user's
+own devices, so that the user can read them to a contact.
+
+## Test Vectors {#comparison-vectors}
+
+SCIDs A and B are those of the `basic-create/python` and
+`basic-create/rust` logs of the DIF did:webvh test suite. The Ed25519 key is the public key of TEST 1 in
+{{Section 7.1 of RFC8032}}.
+
+~~~
+SCID A:      QmXhVjFG6EBTosDastaaHMRypm2qSv4SMGctADsx878Yux
+URI A:       mimi://a.example/u/alice
+Half A:      03029 17430 66015 75614 17636 94348
+
+SCID B:      Qmc57yQsqz5NYVyMwT1zWTAXBAX6cNHfiAzqcABAJTkLnY
+URI B:       mimi://b.example/u/bob
+Half B:      50115 81066 97845 93953 12691 98835
+
+Comparison code of A and B:
+             03029 17430 66015 75614
+             17636 94348 50115 81066
+             97845 93953 12691 98835
+
+Ed25519 key: d75a980182b10ab7d54bfed3c964073a
+             0ee172f3daa62325af021a68f707511a
+URI A:       mimi://a.example/u/alice
+Device fingerprint:
+             98871 12006 06632 24905 48763 49474
+~~~
+
 # Open Issues {#open-issues}
 
 RFC Editor: please remove this section before publication.
@@ -889,7 +1005,31 @@ which is out of scope.
 The SCID protects a contact once it has been pinned. It does not protect
 the first lookup, when an attacker who controls discovery can give Bob a
 DID it created itself. Applications SHOULD offer out-of-band comparison
-of the SCID, for example by QR code, as they do today for safety numbers.
+of the SCID, as they do today for safety numbers, for example with the
+comparison code of {{comparing}}.
+
+## Comparison Codes {#comparison-security}
+
+A matching comparison code shows that both clients pinned the same SCID
+and the same user URI for each person. A substituted DID at first
+contact gives a different half, unless the attacker searched for a DID
+whose half matches. A half has about 99.7 bits, and the 5200
+iterations multiply the cost of each guess by about 2^12, for about
+112 bits of work in all, the figure Signal gives for its iteration
+count.
+
+A person with a `basic` or `x509` credential has no SCID, so there is
+nothing per-user to compare: their identity rests on their provider's
+AS ({{motivation}}). Device fingerprints check that person's keys one
+at a time, and need comparing again after every device change.
+
+The comparison code does not change when a user adds, revokes or
+rotates a device, or rotates update keys, because the SCID and URI do
+not change. People therefore compare once, but the code also stays the
+same when an attacker who holds an update key adds a device
+({{key-compromise}}). Only the owner's own devices can tell that
+device from an honest one, which is why they need to tell the user
+about every device added to the user's log.
 
 ## Delivery Service and Hub
 
