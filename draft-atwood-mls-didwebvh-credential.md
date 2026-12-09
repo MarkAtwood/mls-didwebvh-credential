@@ -2,7 +2,7 @@
 title: "User-Controlled Device Authorization for MLS using did:webvh Credentials"
 abbrev: "MLS did:webvh Credential"
 category: std
-docname: draft-atwood-mls-didwebvh-credential-00
+docname: draft-atwood-mls-didwebvh-credential-01
 submissiontype: IETF
 number:
 date:
@@ -921,6 +921,21 @@ The author would like the working group's view on these questions:
    before an entry takes effect during which a key committed by an
    earlier entry can cancel it. Both make the log format and the group
    rules more complex.
+9. Virtual clients with one shared key. A user's devices, or the
+   operators of an agent, can act as one virtual client
+   {{I-D.ietf-mls-virtual-clients}}. Every group then sees one member,
+   the emulator clients share one signature key, and the log lists that
+   key. This validates under the rules as written, but changes two
+   things. Adding an emulator client does not touch the log, so who can
+   act for the user is decided by who the emulation group admits (see
+   item 7). Removing an emulator client still needs a log entry that
+   rotates the shared key, because a removed emulator client that keeps
+   the key can rejoin by external Commit
+   ({{Section 7.5 of I-D.ietf-mls-virtual-clients}}). Open: whether to
+   support this use and say so in the Overview; whether the emulation
+   group should admit only emulator clients with a credential under the
+   same log; and whether {{revoking-a-device}} should describe removal
+   by rotating the shared key.
 
 # Security Considerations
 
@@ -1131,3 +1146,26 @@ Why only did:webvh 1.0 and Ed25519:
   MLS cipher suite and needs no conversion between key formats. Other
   methods and other signature schemes can be specified in future
   documents ({{open-issues}}).
+
+# Changes since -00
+{:numbered="false"}
+
+RFC Editor: please remove this section before publication.
+
+* The heads record is a component of the `app_data_dictionary`
+  extension, changed by AppDataUpdate proposals, instead of a
+  GroupContext extension of its own (Open Issues 1 and 5). IANA
+  registers an MLS component type, suggested value 0xF013.
+* The `did_webvh` credential is carried as one opaque vector, so a
+  party that does not support it can skip it.
+* A key material request that requires the `did_webvh` credential type
+  can be treated as also requiring `did_webvh_heads`.
+* New section {{comparing}}: a comparison code for the SCID and device
+  fingerprints, with test vectors.
+* {{revoking-a-device}} says application policy has to permit the
+  Removes that the group rules require.
+* Key transparency: the label owner monitors, and members have extra
+  work only for very recent versions.
+* New Open Issues 7 (encoding without DIDs, including virtual clients
+  and did:plc), 8 (identity recovery) and 9 (virtual clients with one
+  shared key).
