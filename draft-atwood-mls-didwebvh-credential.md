@@ -37,6 +37,7 @@ normative:
   I-D.ietf-mls-extensions:
   RFC8032:
   RFC7493:
+  RFC8785:
   RFC3986:
   RFC6234:
   DIDWEBVH:
@@ -277,7 +278,10 @@ Authorized key:
   and it is in the document's `authentication` verification
   relationship, either embedded there or referenced by identifier
   ({{DID-CORE}}, {{W3C-CID}}). A relative reference is resolved against
-  the document's `id` as {{DID-CORE}} specifies. A reference that does
+  the document's `id` as {{DID-CORE}} specifies. A reference is resolved
+  as Section 3.3 of {{W3C-CID}} specifies, against the whole document: it
+  can name a verification method in `verificationMethod` or one embedded
+  in another verification relationship. A reference that does
   not resolve to a verification method in the same document, and a
   verification method that fails any of these conditions, authorizes no
   key; neither makes the document invalid.
@@ -415,12 +419,19 @@ Encoding:
   line ending in a single LF (0x0A), with no blank lines and nothing
   after the last LF. Each log entry, and `witness_file`, MUST be I-JSON
   {{RFC7493}}; in particular, an object with duplicate member names is
-  rejected. `versionTime` values MUST have the form
-  `YYYY-MM-DDTHH:MM:SSZ`. The version number MUST NOT have leading zeros.
+  rejected. A number is read as {{RFC8785}} reads it, as an IEEE 754
+  double-precision value; a number that does not convert to a finite
+  value MUST be rejected, and no other limit applies to numbers.
+  `versionTime` values MUST have the form `YYYY-MM-DDTHH:MM:SSZ`, with
+  seconds from 00 to 59: a leap second (60) MUST be rejected. The
+  version number MUST NOT have leading zeros.
 
 Parameters:
 : A parameter whose value is `null` MUST be rejected, although
-  {{DIDWEBVH}} lets resolvers accept it.
+  {{DIDWEBVH}} lets resolvers accept it. An entry whose `updateKeys`
+  contains an element that is not a multikey-encoded public key MUST be
+  rejected: such an element can authorize nothing, and a log whose
+  update keys are all malformed can never be updated again.
 
 Proofs:
 : The `proof` member of each entry MUST be an array containing exactly
@@ -1112,7 +1123,10 @@ Types" registry defined in {{Section 17.5 of RFC9420}}:
 
 Until IANA assigns a value, implementations use the suggested value
 0xF013, which is in the private-use range of that registry, so that they
-interoperate.
+interoperate. They MUST NOT use the suggested value 0x0008 before IANA
+assigns it, since IANA may assign a different value. Once a value is
+assigned, implementations accept both values for a transition period and
+send the assigned one.
 
 IANA is also requested to add the following entry to the "MLS Component
 Types" registry defined in {{Section 7.5 of I-D.ietf-mls-extensions}}:
@@ -1146,6 +1160,20 @@ Why only did:webvh 1.0 and Ed25519:
   MLS cipher suite and needs no conversion between key formats. Other
   methods and other signature schemes can be specified in future
   documents ({{open-issues}}).
+
+# Changes since -01
+{:numbered="false"}
+
+RFC Editor: please remove this section before publication.
+
+* {{webvh-profile}} fixes three choices on which verifiers differed:
+  numbers are read by value as JCS reads them, a leap second in
+  `versionTime` is rejected, and an `updateKeys` element that is not a
+  multikey is rejected.
+* An `authentication` reference resolves anywhere in the DID document,
+  as W3C CID specifies.
+* Implementations do not use the suggested credential type 0x0008 before
+  IANA assigns it.
 
 # Changes since -00
 {:numbered="false"}
