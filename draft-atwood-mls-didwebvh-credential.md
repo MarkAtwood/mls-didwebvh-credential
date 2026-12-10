@@ -1118,23 +1118,27 @@ Types" registry defined in {{Section 17.5 of RFC9420}}:
 
 | Value | Name | Recommended | Reference |
 |---|---|---|---|
-| TBD1 (suggested value 0x0008) | did_webvh | N | RFC XXXX |
+| TBD1 | did_webvh | N | RFC XXXX |
 {: title="New MLS credential type"}
-
-Until IANA assigns a value, implementations use the suggested value
-0xF013, which is in the private-use range of that registry, so that they
-interoperate. They MUST NOT use the suggested value 0x0008 before IANA
-assigns it, since IANA may assign a different value. Once a value is
-assigned, implementations accept both values for a transition period and
-send the assigned one.
 
 IANA is also requested to add the following entry to the "MLS Component
 Types" registry defined in {{Section 7.5 of I-D.ietf-mls-extensions}}:
 
 | Value | Name | Where | Recommended | Reference |
 |---|---|---|---|---|
-| TBD2 (suggested value 0xF013) | did_webvh_heads | GC | N | RFC XXXX |
+| TBD2 | did_webvh_heads | GC | N | RFC XXXX |
 {: title="New MLS component type"}
+
+Until IANA assigns these values, implementations use 0xF013 for both:
+as the `did_webvh` credential type, in the private-use range (0xF000 to
+0xFFFF) of the MLS Credential Types registry, and as the
+`did_webvh_heads` component type, in the private-use range (0x8000 to
+0xFFFF) of the MLS Component Types registry. The two registries are
+separate, so the shared number is not ambiguous. Implementations MUST
+NOT use an unassigned value from either registry's Specification
+Required range, since IANA may assign it to something else. Once values
+are assigned, implementations accept both the interim and the assigned
+values for a transition period and send the assigned ones.
 
 --- back
 
@@ -1172,8 +1176,11 @@ RFC Editor: please remove this section before publication.
   multikey is rejected.
 * An `authentication` reference resolves anywhere in the DID document,
   as W3C CID specifies.
-* Implementations do not use the suggested credential type 0x0008 before
-  IANA assigns it.
+* IANA Considerations no longer suggest values. Until IANA assigns
+  them, implementations use private-use 0xF013 for both the credential
+  type and the component type, and never an unassigned value from a
+  Specification Required range, such as the 0x0008 that -01 suggested
+  for the credential type.
 
 # Changes since -00
 {:numbered="false"}
