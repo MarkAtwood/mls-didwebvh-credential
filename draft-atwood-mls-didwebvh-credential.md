@@ -426,6 +426,13 @@ Encoding:
   seconds from 00 to 59: a leap second (60) MUST be rejected. The
   version number MUST NOT have leading zeros.
 
+Lengths:
+: Base58btc text, such as a multikey or a `proofValue`, that is longer
+  than 4,096 characters after its `z` multibase prefix MUST be rejected
+  as not base58btc, whatever it would decode to. The limit is above any
+  public key or signature in use, including ML-DSA-87's, and bounds the
+  cost of decoding, which grows with the square of the length.
+
 Parameters:
 : A parameter whose value is `null` MUST be rejected, although
   {{DIDWEBVH}} lets resolvers accept it. An entry whose `updateKeys`
@@ -648,7 +655,10 @@ presented identifier is the SCID. Applications SHOULD pin the SCID for
 each contact the first time it is learned, SHOULD compare it on every
 later credential for that contact, and MUST alert the user if the SCID
 for a contact changes. Applications SHOULD display the DID string from
-the head, because the SCID alone means nothing to a person.
+the head, because the SCID alone means nothing to a person. Only the
+SCID is authenticated: verification is offline, so the domain in the DID
+string is the controller's claim, and an application compares the SCID
+with a pinned one before treating the DID string as a name.
 
 # Operation
 
@@ -1174,6 +1184,10 @@ RFC Editor: please remove this section before publication.
   numbers are read by value as JCS reads them, a leap second in
   `versionTime` is rejected, and an `updateKeys` element that is not a
   multikey is rejected.
+* {{webvh-profile}} limits base58btc text to 4,096 characters, so that
+  verifiers agree on which long multikeys and proof values to reject.
+* {{reference-identifiers}} says that only the SCID is authenticated,
+  not the domain in the DID string.
 * An `authentication` reference resolves anywhere in the DID document,
   as W3C CID specifies.
 * IANA Considerations no longer suggest values. Until IANA assigns
